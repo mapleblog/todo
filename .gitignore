@@ -1,0 +1,11 @@
+# Virtual environment
+.venv/
+
+# Local config with secrets
+.env
+
+# SQLite database files
+*.db
+
+# Python cache
+__pycache__
