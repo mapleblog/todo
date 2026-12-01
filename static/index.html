@@ -1,0 +1,107 @@
+    <!DOCTYPE html>
+    <html lang="zh-CN">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>我的待办</title>
+      <style>
+        body { font-family: sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
+        form { display: flex; gap: 8px; margin-bottom: 16px; }
+        input[type="text"] { flex: 1; padding: 8px; }
+        button { padding: 8px 12px; cursor: pointer; }
+        ul { list-style: none; padding: 0; }
+        li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #ddd; }
+        li span { flex: 1; }
+        li.done span { text-decoration: line-through; color: #999; }
+        #error { color: #c00; }
+      </style>
+    </head>
+    <body>
+      <h1>我的待办</h1>
+
+      <form id="add-form">
+        <input type="text" id="title" placeholder="要做什么？" maxlength="200" required>
+        <button type="submit">添加</button>
+      </form>
+      <p id="error"></p>
+
+      <ul id="list"></ul>
+
+      <script>
+        const API = "/api/todos";
+        const list = document.getElementById("list");
+        const errorBox = document.getElementById("error");
+
+        // 请求失败时，把状态码显示在页面上
+        function showError(response) {
+          errorBox.textContent = "出错了：" + response.status;
+        }
+
+        // 从后端读取全部待办，画到页面上
+        async function loadTodos() {
+          const response = await fetch(API);
+          if (!response.ok) { showError(response); return; }
+          const todos = await response.json();
+          list.innerHTML = "";
+          for (const todo of todos) {
+            const li = document.createElement("li");
+            if (todo.done) li.className = "done";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.checked = todo.done;
+            checkbox.addEventListener("change", () => toggleTodo(todo.id, checkbox.checked));
+
+            const text = document.createElement("span");
+            text.textContent = todo.title;  // 用 textContent，不用 innerHTML，防止插入恶意代码
+
+            const del = document.createElement("button");
+            del.textContent = "删除";
+            del.addEventListener("click", () => deleteTodo(todo.id));
+
+            li.append(checkbox, text, del);
+            list.append(li);
+          }
+        }
+
+        // 新增：POST /api/todos
+        async function addTodo(title) {
+          const response = await fetch(API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: title }),
+          });
+          if (!response.ok) { showError(response); return; }
+          errorBox.textContent = "";
+          await loadTodos();
+        }
+
+        // 标记完成：PATCH /api/todos/{id}
+        async function toggleTodo(id, done) {
+          const response = await fetch(API + "/" + id, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ done: done }),
+      });
+      if (!response.ok) { showError(response); return; }
+      await loadTodos();
+    }
+
+    // 删除：DELETE /api/todos/{id}
+    async function deleteTodo(id) {
+      const response = await fetch(API + "/" + id, { method: "DELETE" });
+      if (!response.ok) { showError(response); return; }
+      await loadTodos();
+    }
+
+    document.getElementById("add-form").addEventListener("submit", async (event) => {
+      event.preventDefault();  // 阻止表单刷新整个页面
+      const input = document.getElementById("title");
+      await addTodo(input.value);
+      input.value = "";
+    });
+
+    loadTodos();
+  </script>
+</body>
+</html>
